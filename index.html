@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GreenGuard</title>
+<meta name="description" content="Humedad, temperatura y niebla del tupper GreenGuard, leídas del canal de ThingSpeak.">
+<meta name="theme-color" content="#F2F6F1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0C1510" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GreenGuard">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2310291B'/%3E%3Cpath d='M32 12c9 11 14 18 14 26a14 14 0 0 1-28 0c0-8 5-15 14-26z' fill='%2349B463'/%3E%3Cpath d='M32 30v20M32 40l7-6M32 45l-6-5' stroke='%2310291B' stroke-width='3' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light dark;
+    --fondo: #F2F6F1;
+    --sup: #FFFFFF;
+    --tinta: #10291B;
+    --tinta2: #4E6157;
+    --linea: #D5DED6;
+    --grilla: #E4EBE5;
+    --hoja: #2F8F46;
+    --hoja-texto: #1F6B33;
+    --hoja-suave: #DDF0E1;
+    --niebla: #2B7FD9;
+    --niebla-texto: #1D5FA8;
+    --niebla-suave: #DCEBFA;
+    --seco: #C4660A;
+    --seco-texto: #9A4D05;
+    --seco-suave: #FBEBD8;
+    --fuente: "Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fondo: #0C1510;
+      --sup: #132019;
+      --tinta: #E7F0E9;
+      --tinta2: #9DB0A4;
+      --linea: #26362C;
+      --grilla: #1D2C23;
+      --hoja: #49B463;
+      --hoja-texto: #7FD492;
+      --hoja-suave: #17321F;
+      --niebla: #4C97EE;
+      --niebla-texto: #8FC0F7;
+      --niebla-suave: #142A44;
+      --seco: #E58A3C;
+      --seco-texto: #F3A565;
+      --seco-suave: #3A2611;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--fondo);
+    color: var(--tinta);
+    font-family: var(--fuente);
+    font-size: 17px;
+    line-height: 1.45;
+    font-optical-sizing: auto;
+  }
+  h1, h2, p, dl, dd, ul { margin: 0; padding: 0; }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--niebla); outline-offset: 3px; border-radius: 6px; }
+
+  .app { max-width: 1120px; margin: 0 auto; padding: 14px 18px 40px; }
+
+  /* ---------- barra superior */
+  .barra { display: flex; align-items: center; gap: 12px; padding: 4px 0 14px; }
+  .marca { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; font-stretch: 90%; margin-right: auto; }
+  .conexion { display: flex; align-items: center; gap: 8px; font-size: 14.5px; color: var(--tinta2); max-width: 62%; line-height: 1.3; }
+  .punto { width: 10px; height: 10px; border-radius: 50%; background: var(--tinta2); flex: none; }
+  .conexion[data-estado="vivo"] .punto { background: var(--hoja); }
+  .conexion[data-estado="atrasado"] .punto, .conexion[data-estado="error"] .punto { background: var(--seco); border-radius: 2px; }
+  .conexion[data-estado="demo"] .punto { background: var(--niebla); border-radius: 2px; transform: rotate(45deg); }
+  .icono {
+    width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--linea); background: var(--sup);
+    display: grid; place-items: center; cursor: pointer; flex: none;
+  }
+  .icono svg { width: 22px; height: 22px; }
+
+  /* ---------- avisos */
+  .aviso {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+    padding: 12px 16px; border-radius: 14px; margin-bottom: 14px; font-size: 15.5px;
+    background: var(--niebla-suave); color: var(--tinta);
+  }
+  .aviso[data-tipo="error"] { background: var(--seco-suave); }
+  .aviso[data-tipo="espera"] { background: var(--sup); box-shadow: inset 0 0 0 1px var(--linea); }
+  .aviso p { flex: 1 1 240px; }
+  .boton {
+    border: 0; border-radius: 10px; padding: 10px 16px; min-height: 44px; cursor: pointer;
+    background: var(--tinta); color: var(--fondo); font-weight: 600;
+  }
+  .boton.secundario { background: transparent; color: var(--tinta); border: 1px solid var(--linea); }
+
+  /* ---------- cuerpo */
+  main { display: grid; gap: 14px; }
+  section { background: var(--sup); border-radius: 22px; padding: 20px 18px; }
+  h2 { font-size: 16px; font-weight: 500; color: var(--tinta2); }
+
+  /* ---------- lectura actual */
+  .numero {
+    display: flex; align-items: baseline; gap: 6px; margin-top: 2px;
+    font-weight: 650; font-stretch: 78%; letter-spacing: -0.035em; line-height: 0.92;
+    font-size: clamp(92px, 29vw, 148px);
+  }
+  .numero .unidad { font-size: 0.38em; font-weight: 500; letter-spacing: 0; color: var(--tinta2); }
+  .estado { display: flex; align-items: flex-start; gap: 9px; margin-top: 12px; font-size: 18px; font-weight: 500; }
+  .estado svg { width: 22px; height: 22px; flex: none; margin-top: 2px; }
+  .estado[data-estado="objetivo"] { color: var(--hoja-texto); }
+  .estado[data-estado="bajo"] { color: var(--seco-texto); }
+  .estado[data-estado="niebla"] { color: var(--niebla-texto); }
+  .estado[data-estado="nada"] { color: var(--tinta2); font-weight: 400; }
+
+  .regla { margin-top: 22px; }
+  .regla svg { display: block; overflow: visible; }
+  .regla text { font-family: var(--fuente); font-size: 13px; fill: var(--tinta2); font-variant-numeric: tabular-nums; }
+  .regla .zona-nombre { font-size: 13.5px; font-weight: 500; }
+  .regla .zona-niebla { fill: var(--niebla-suave); }
+  .regla .zona-medio { fill: var(--grilla); }
+  .regla .zona-objetivo { fill: var(--hoja-suave); }
+  .regla .marca-regla { stroke: var(--tinta2); stroke-width: 1; }
+  .regla .aguja { transition: transform 0.6s cubic-bezier(.2, .7, .2, 1); }
+  .regla .aguja line { stroke: var(--tinta); stroke-width: 3.5; stroke-linecap: round; }
+  .regla .aguja circle { fill: var(--tinta); stroke: var(--sup); stroke-width: 2.5; }
+
+  .datos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--linea); }
+  .datos dt { font-size: 14.5px; color: var(--tinta2); }
+  .datos dd { font-size: 24px; font-weight: 600; font-stretch: 88%; letter-spacing: -0.01em; }
+
+  /* ---------- historia */
+  .historia-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .rangos { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--fondo); }
+  .rangos button {
+    border: 0; background: transparent; padding: 8px 12px; min-height: 40px; border-radius: 9px; cursor: pointer;
+    font-size: 14.5px; color: var(--tinta2);
+  }
+  .rangos button[aria-pressed="true"] { background: var(--sup); color: var(--tinta); font-weight: 600; box-shadow: 0 0 0 1px var(--linea); }
+  .grafico { position: relative; margin-top: 12px; touch-action: pan-y; }
+  .grafico svg { display: block; width: 100%; overflow: visible; }
+  .grafico text { font-family: var(--fuente); font-size: 12.5px; fill: var(--tinta2); font-variant-numeric: tabular-nums; }
+  .grafico .titulo-panel { font-size: 13px; fill: var(--tinta2); }
+  .grafico .grilla { stroke: var(--grilla); stroke-width: 1; }
+  .grafico .eje { stroke: var(--linea); stroke-width: 1; }
+  .grafico .objetivo { stroke: var(--tinta); stroke-width: 1; }
+  .grafico .umbral { stroke: var(--tinta2); stroke-width: 1; opacity: .6; }
+  .grafico .etiqueta-linea { fill: var(--tinta); }
+  .grafico .con-halo { paint-order: stroke; stroke: var(--sup); stroke-width: 5px; stroke-linejoin: round; }
+  .grafico .curva-hr { fill: none; stroke: var(--hoja); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .grafico .curva-t { fill: none; stroke: var(--tinta2); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .grafico .dosis { stroke: var(--niebla); stroke-width: 2; stroke-linecap: round; }
+  .grafico .fin { fill: var(--hoja); stroke: var(--sup); stroke-width: 2; }
+  .grafico .valor-fin { fill: var(--tinta); font-weight: 600; font-size: 13px; }
+  .grafico .mira { stroke: var(--tinta2); stroke-width: 1; }
+  .grafico .mira-punto { fill: var(--hoja); stroke: var(--sup); stroke-width: 2; }
+  .grafico .vacio { font-size: 15px; fill: var(--tinta2); }
+  .globo {
+    position: absolute; top: 0; left: 0; pointer-events: none; z-index: 2;
+    background: var(--tinta); color: var(--fondo); border-radius: 10px; padding: 8px 11px; font-size: 13.5px; line-height: 1.35;
+    white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  .globo b { font-weight: 600; }
+  .globo .clave { opacity: .72; }
+
+  details.tabla { margin-top: 12px; border-top: 1px solid var(--linea); padding-top: 4px; }
+  details.tabla summary { cursor: pointer; padding: 10px 0; font-size: 15px; color: var(--tinta2); min-height: 44px; display: flex; align-items: center; }
+  .tabla-caja { max-height: 320px; overflow: auto; border: 1px solid var(--linea); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 8px 12px; border-bottom: 1px solid var(--grilla); }
+  th:first-child, td:first-child { text-align: left; }
+  th { position: sticky; top: 0; background: var(--sup); color: var(--tinta2); font-weight: 500; }
+
+  /* ---------- niebla */
+  .hechos { list-style: none; display: grid; gap: 14px; margin-top: 12px; }
+  .hechos li { display: grid; grid-template-columns: minmax(84px, max-content) 1fr; align-items: baseline; gap: 14px; }
+  .hechos strong { font-size: 30px; font-weight: 650; font-stretch: 82%; letter-spacing: -0.02em; line-height: 1; }
+  .hechos span { color: var(--tinta2); font-size: 15.5px; }
+
+  footer { margin-top: 18px; color: var(--tinta2); font-size: 14px; }
+  footer p + p { margin-top: 4px; }
+
+  /* ---------- ajustes */
+  dialog {
+    border: 0; border-radius: 22px; padding: 22px; width: min(440px, calc(100vw - 28px));
+    background: var(--sup); color: var(--tinta);
+  }
+  dialog::backdrop { background: rgba(8, 20, 13, .55); }
+  dialog h2 { font-size: 22px; font-weight: 650; color: var(--tinta); letter-spacing: -0.01em; }
+  dialog .ayuda { color: var(--tinta2); font-size: 15px; margin-top: 6px; }
+  .campo { display: grid; gap: 6px; margin-top: 16px; }
+  .campo label { font-size: 15px; font-weight: 500; }
+  .campo small { color: var(--tinta2); font-size: 13.5px; }
+  .campo input {
+    width: 100%; min-height: 48px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--linea);
+    background: var(--fondo); font-size: 17px;
+  }
+  .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+  .acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+  .acciones .boton { flex: 1 1 140px; }
+  .error-campo { color: var(--seco-texto); font-size: 14.5px; margin-top: 12px; }
+
+  @media (min-width: 940px) {
+    .app { padding: 22px 28px 48px; }
+    main { grid-template-columns: minmax(360px, 5fr) 7fr; align-items: start; gap: 18px; }
+    .lectura { grid-row: span 2; }
+    .historia { grid-column: 2; }
+    .niebla { grid-column: 2; }
+    section { padding: 26px 26px; }
+    .numero { font-size: clamp(120px, 12.5vw, 176px); }
+    .hechos { grid-template-columns: repeat(3, 1fr); }
+    .hechos li { grid-template-columns: 1fr; gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .regla .aguja { transition: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="barra">
+    <h1 class="marca">GreenGuard</h1>
+    <p class="conexion" id="conexion" role="status" data-estado="espera"><span class="punto" aria-hidden="true"></span><span id="conexionTexto">Conectando</span></p>
+    <button class="icono" id="abrirAjustes" type="button" aria-label="Configurar el canal">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
+    </button>
+  </header>
+
+  <div class="aviso" id="aviso" hidden>
+    <p id="avisoTexto"></p>
+    <button class="boton" id="avisoBoton" type="button" hidden></button>
+  </div>
+
+  <main>
+    <section class="lectura" aria-labelledby="t-lectura">
+      <h2 id="t-lectura">Humedad dentro del tupper</h2>
+      <p class="numero"><span id="hr">–</span><span class="unidad">%</span></p>
+      <p class="estado" id="estado" data-estado="nada"><span id="estadoIcono" aria-hidden="true"></span><span id="estadoTexto">Esperando la primera lectura</span></p>
+      <div class="regla" id="regla"></div>
+      <dl class="datos">
+        <div><dt>Temperatura</dt><dd id="temp">–</dd></div>
+        <div><dt>Última lectura</dt><dd id="hora">–</dd></div>
+      </dl>
+    </section>
+
+    <section class="historia" aria-labelledby="t-historia">
+      <div class="historia-cab">
+        <h2 id="t-historia">Humedad en el tiempo</h2>
+        <div class="rangos" role="group" aria-label="Período del gráfico">
+          <button type="button" data-min="30">30 min</button>
+          <button type="button" data-min="120">2 h</button>
+          <button type="button" data-min="720">12 h</button>
+          <button type="button" data-min="1440">24 h</button>
+        </div>
+      </div>
+      <div class="grafico" id="grafico" tabindex="0" role="group" aria-label="Gráfico de humedad, niebla y temperatura. Con las flechas izquierda y derecha se recorren las lecturas; los mismos datos están en la tabla de abajo.">
+        <div class="globo" id="globo" hidden></div>
+      </div>
+      <details class="tabla">
+        <summary>Ver las lecturas en una tabla</summary>
+        <div class="tabla-caja">
+          <table>
+            <thead><tr><th scope="col">Hora</th><th scope="col">HR</th><th scope="col">Temperatura</th><th scope="col">Niebla</th></tr></thead>
+            <tbody id="filas"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <section class="niebla" aria-labelledby="t-niebla">
+      <h2 id="t-niebla">Niebla</h2>
+      <ul class="hechos">
+        <li><strong id="dosisHora">–</strong><span id="dosisHoraTexto">dosis en la última hora</span></li>
+        <li><strong id="ultimaDosis">–</strong><span id="ultimaDosisTexto">desde la última dosis</span></li>
+        <li><strong id="llegada">–</strong><span id="llegadaTexto">para llegar al objetivo</span></li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p id="pie">La placa mide cada 15 s y sube las lecturas cada 2 min.</p>
+    <p id="pieCanal"></p>
+  </footer>
+</div>
+
+<dialog id="ajustes" aria-labelledby="t-ajustes">
+  <form id="formAjustes" method="dialog" novalidate>
+    <h2 id="t-ajustes">Conectar el canal</h2>
+    <p class="ayuda" id="ayudaAjustes">Los dos datos están en ThingSpeak, en la pestaña API Keys del canal. Se guardan solo en este navegador.</p>
+    <div class="campo">
+      <label for="canal">Channel ID</label>
+      <input id="canal" name="canal" inputmode="numeric" autocomplete="off" placeholder="Por ejemplo 2712345">
+    </div>
+    <div class="campo">
+      <label for="clave">Read API Key</label>
+      <input id="clave" name="clave" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="16 letras y números">
+      <small>Hace falta si el canal es privado. La clave de escritura no va acá.</small>
+    </div>
+    <div class="dos">
+      <div class="campo">
+        <label for="objetivo">Objetivo (%)</label>
+        <input id="objetivo" name="objetivo" inputmode="decimal" autocomplete="off">
+      </div>
+      <div class="campo">
+        <label for="umbral">Niebla debajo de (%)</label>
+        <input id="umbral" name="umbral" inputmode="decimal" autocomplete="off">
+      </div>
+    </div>
+    <p class="error-campo" id="errorAjustes" role="alert" hidden></p>
+    <div class="acciones">
+      <button class="boton" type="submit" value="guardar">Guardar y conectar</button>
+      <button class="boton secundario" type="button" id="verDemo">Ver datos de ejemplo</button>
+      <button class="boton secundario" type="button" id="cerrarAjustes">Cancelar</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+// ============================================================
+//  GreenGuard · app para ver el canal de ThingSpeak.
+//  ABRIR_APP.cmd completa la línea de abajo con el canal que está
+//  en include/secrets.h, así la app abre conectada sin pedir nada.
+//  También se puede completar a mano. Acá va la clave de LECTURA,
+//  nunca la de escritura.
+// ============================================================
+const CONFIG_FIJA = { canal: "3601853", claveLectura: "" };
+const FIJO = { canal: String(CONFIG_FIJA.canal || "").trim(), clave: String(CONFIG_FIJA.claveLectura || "").trim() };
+const HUELLA_FIJA = FIJO.canal ? FIJO.canal + "/" + FIJO.clave : "";
+
+const CADA_MS = 20000;                 // cada cuánto vuelve a pedir datos
+const ESPERA_MS = 15000;               // cuánto espera una respuesta antes de darla por perdida
+const ESPERA_LARGA_MS = 40000;         // lo mismo para el período entero, que puede pesar bastante más
+const FILAS_COLA = 60;                 // últimas filas que se piden en cada vuelta: 15 min de lecturas
+const COMPLETO_CADA_MS = 300000;       // cada cuánto se vuelve a pedir el período entero
+const PERIODO_S = 15;                  // la placa mide cada 15 s
+const CORTE_S = 90;                    // un hueco mayor corta la curva
+const NUEVA_CORRIDA_S = 300;           // un hueco mayor es un encendido nuevo
+const LLAVE = "humicrisp.config";
+const $ = (id) => document.getElementById(id);
+const fmt1 = new Intl.NumberFormat("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const fmt0 = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
+const horaCorta = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false });
+const horaLarga = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+const diaHora = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+
+let config = cargarConfig();
+let rangoMin = 120;
+let lecturas = [];                     // {t: ms, hr, temp, niebla}, de la más vieja a la más nueva
+let nombreCanal = "";
+let error = null;                      // texto del último problema al pedir datos
+let arreglo = "";                      // qué ofrece el aviso para resolverlo: "clave", "canal" o nada
+let canalLeido = false;                // ThingSpeak ya respondió bien por este canal
+let canalConDatos = false;             // el canal recibió alguna lectura, aunque sea vieja
+let pedidoEnCurso = false;
+let indiceMira = -1;
+let geometria = null;
+
+// ------------------------------------------------------------ configuración
+function cargarConfig() {
+  const base = { canal: FIJO.canal, clave: FIJO.clave, objetivo: 90, umbral: 85, demo: false };
+  try {
+    const guardada = JSON.parse(localStorage.getItem(LLAVE) || "null");
+    if (guardada && typeof guardada === "object") {
+      base.objetivo = guardada.objetivo;
+      base.umbral = guardada.umbral;
+      // El canal guardado en el navegador vale si el archivo no trae uno, o si se guardó
+      // con este mismo archivo. Un archivo armado de nuevo manda sobre lo guardado.
+      const canal = String(guardada.canal || "").trim();
+      if (canal && (!FIJO.canal || guardada.fijo === HUELLA_FIJA)) {
+        base.canal = canal;
+        base.clave = String(guardada.clave || "").trim();
+      }
+    }
+  } catch (e) { /* sin almacenamiento: se usa lo que venga en el archivo */ }
+  base.objetivo = acotar(Number(base.objetivo) || 90, 50, 100);
+  base.umbral = acotar(Number(base.umbral) || 85, 40, base.objetivo);
+  // Con un canal siempre abre en vivo. Los datos de ejemplo no se recuerdan entre aperturas.
+  base.demo = !base.canal;
+  return base;
+}
+function guardarConfig() {
+  const dato = { canal: config.canal, clave: config.clave, objetivo: config.objetivo, umbral: config.umbral, fijo: HUELLA_FIJA };
+  try { localStorage.setItem(LLAVE, JSON.stringify(dato)); } catch (e) { /* sigue andando hasta cerrar la página */ }
+}
+function acotar(v, a, b) { return Math.min(b, Math.max(a, v)); }
+
+// ------------------------------------------------------------ datos
+// ThingSpeak responde con copias guardadas cuando un pedido trae 100 filas o más: pueden tener
+// un par de minutos de atraso y alternarse entre sí. Por eso cada vuelta pide las últimas filas
+// (pocas, y esas vienen siempre al día) y solo cada tanto el período entero. Lo que llega se
+// suma a lo que ya había: una respuesta atrasada no borra lecturas que ya se mostraron.
+const almacen = new Map();             // lecturas por número de entrada de ThingSpeak
+let coberturaMin = 0;                  // cuántos minutos hacia atrás ya se pidieron enteros
+let ultimoCompletoMs = 0;              // cuándo llegó el último período entero
+let pedirCompleto = true;              // hay que volver a pedir el período entero
+let repetirPedido = false;             // llegó otro pedido mientras había uno en curso
+
+// Devuelve {j} con la respuesta o {motivo} si ThingSpeak no deja leer el canal. Sin red, lanza.
+async function pedir(canal, clave, consulta, esperaMs) {
+  let url = "https://api.thingspeak.com/channels/" + encodeURIComponent(canal) + "/feeds.json?" + consulta;
+  if (clave) url += "&api_key=" + encodeURIComponent(clave);
+  const corte = new AbortController();
+  const reloj = setTimeout(() => corte.abort(), esperaMs);
+  try {
+    const r = await fetch(url, { cache: "no-store", signal: corte.signal });
+    const texto = (await r.text()).trim();
+    if (r.status === 404) return { motivo: "noexiste" };
+    if (texto === "-1" || r.status === 400 || r.status === 401) return { motivo: "privado" };
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return { j: JSON.parse(texto) };
+  } finally {
+    clearTimeout(reloj);
+  }
+}
+
+// Suma al almacén las filas de una respuesta. Devuelve cuántas trajo y cuántas sirven.
+function sumar(j) {
+  const datosCanal = j.channel || {}, crudas = j.feeds || [];
+  if (datosCanal.name) nombreCanal = datosCanal.name;
+  canalLeido = true;
+  if (datosCanal.last_entry_id || crudas.length) canalConDatos = true;
+  let utiles = 0, primera = NaN;
+  for (const f of crudas) {
+    const x = { id: numero(f.entry_id), t: Date.parse(f.created_at), temp: numero(f.field1), hr: numero(f.field2), niebla: numero(f.field3) || 0 };
+    if (!Number.isFinite(x.t)) continue;
+    if (!(x.t >= primera)) primera = x.t;
+    if (!Number.isFinite(x.hr)) continue;
+    almacen.set(Number.isFinite(x.id) ? x.id : "t" + x.t, x);
+    ++utiles;
+  }
+  return { filas: crudas.length, utiles, primera, conCampoHr: "field2" in datosCanal };
+}
+
+// Deja en pantalla solo el período elegido, igual que si lo hubiera devuelto un único pedido.
+function recortar() {
+  const minutos = Math.max(rangoMin, 60), desde = Date.now() - minutos * 60000;
+  for (const [llave, x] of almacen) if (x.t < desde) almacen.delete(llave);
+  coberturaMin = Math.min(coberturaMin, minutos);
+  lecturas = Array.from(almacen.values()).sort((a, b) => a.t - b.t || (a.id - b.id) || 0);
+}
+
+function vaciar() { almacen.clear(); lecturas = []; coberturaMin = 0; ultimoCompletoMs = 0; pedirCompleto = true; }
+
+async function traer() {
+  if (config.demo) { lecturas = datosDeEjemplo(); nombreCanal = ""; error = null; arreglo = ""; pintar(); return; }
+  if (pedidoEnCurso) { repetirPedido = true; return; }
+  pedidoEnCurso = true;
+  const canal = config.canal, clave = config.clave;
+  // Si mientras tanto cambió el canal, la respuesta es de otro: se descarta y se pide de nuevo.
+  const vigente = () => !config.demo && canal === config.canal && clave === config.clave;
+  let descartar = false;
+  try {
+    // 1) Las últimas filas: pocas y al día.
+    const masNueva = lecturas.length ? lecturas[lecturas.length - 1].t : null;
+    const cola = await pedir(canal, clave, "results=" + FILAS_COLA, ESPERA_MS);
+    if (!vigente()) { descartar = true; return; }
+    if (cola.motivo === "noexiste") {
+      fallo("El canal " + canal + " no existe en ThingSpeak. Revisá el Channel ID.", "canal"); return;
+    }
+    if (cola.motivo) {
+      if (clave) fallo("ThingSpeak no acepta esa clave de lectura para el canal " + canal + ". Tiene que ser la Read API Key de ese canal.", "canal");
+      else fallo("El canal " + canal + " es privado y la app no tiene su clave de lectura. Hacelo público en ThingSpeak, en la pestaña Sharing, o cargá la Read API Key.", "clave");
+      return;
+    }
+    const hecho = sumar(cola.j);
+    error = null; arreglo = "";
+    if (hecho.filas && !hecho.utiles && !almacen.size) {
+      error = hecho.conCampoHr
+        ? "El canal " + canal + " tiene lecturas, pero ninguna trae la humedad en Field 2."
+        : "Al canal " + canal + " le falta el Field 2, donde va la humedad. En ThingSpeak, en Channel Settings, tildá Field 2 y Field 3 y guardá.";
+    }
+    // Un hueco entre lo que había y estas filas (la app estuvo cerrada, o la placa subió mucho junto)
+    // quiere decir que faltan lecturas del medio: hay que traer el período entero.
+    if (masNueva !== null && hecho.filas >= FILAS_COLA && hecho.primera > masNueva + 2 * PERIODO_S * 1000) { coberturaMin = 0; pedirCompleto = true; }
+    recortar();
+    pintar();
+    // 2) El período entero: al abrir, al agrandar el período, si quedó un hueco y cada tanto.
+    //    Siempre al menos una hora, para contar bien las dosis de la última hora.
+    const minutos = Math.max(rangoMin, 60);
+    if (pedirCompleto || minutos > coberturaMin || Date.now() - ultimoCompletoMs > COMPLETO_CADA_MS) {
+      let todo = null;
+      try { todo = await pedir(canal, clave, "minutes=" + minutos, ESPERA_LARGA_MS); } catch (e) { /* queda para la próxima vuelta */ }
+      if (!vigente()) { descartar = true; return; }
+      if (todo && todo.j) {
+        sumar(todo.j);
+        coberturaMin = minutos; ultimoCompletoMs = Date.now(); pedirCompleto = false;
+      }
+    }
+  } catch (e) {
+    // Se conserva lo último que llegó: un corte de red no borra la pantalla.
+    error = "No hay conexión con ThingSpeak. Se vuelve a intentar sola cada 20 s."; arreglo = "";
+  } finally {
+    pedidoEnCurso = false;
+    if (descartar) repetirPedido = true;
+    else { recortar(); pintar(); }
+    if (repetirPedido) { repetirPedido = false; traer(); }
+  }
+}
+function fallo(texto, queArreglar) { error = texto; arreglo = queArreglar; vaciar(); canalLeido = false; }
+function numero(v) { const n = v === null || v === undefined || v === "" ? NaN : Number(v); return Number.isFinite(n) ? n : NaN; }
+
+// Una corrida inventada pero verosímil, para ver la app sin la placa. Siempre se avisa en pantalla.
+function datosDeEjemplo() {
+  const ahora = Date.now(), total = 55 * 60, filas = [];
+  let hr = 61.2, enCamino = [];
+  for (let s = 0; s <= total; s += PERIODO_S) {
+    const t = ahora - (total - s) * 1000 - 20000;
+    hr += (99.2 - hr) * 0.006;
+    enCamino = enCamino.filter((x) => { if (x.llega <= s) { hr += x.sube; return false; } return true; });
+    const niebla = hr < config.umbral ? 3 : 0;
+    if (niebla) enCamino.push({ llega: s + 75, sube: 0.62 });
+    const temp = 26.8 + 0.5 * (1 - Math.exp(-s / 1500)) + 0.05 * Math.sin(s / 240);
+    filas.push({ t, hr: Math.min(99.9, Math.round(hr * 10) / 10), temp: Math.round(temp * 10) / 10, niebla });
+  }
+  return filas;
+}
+
+// ------------------------------------------------------------ cuentas
+function resumen() {
+  const n = lecturas.length;
+  if (!n) return null;
+  const ahora = Date.now(), ultima = lecturas[n - 1];
+  const edadS = Math.max(0, (ahora - ultima.t) / 1000);
+  // Comienzo de la corrida actual: el último hueco largo.
+  let inicio = 0;
+  for (let i = n - 1; i > 0; --i) if (lecturas[i].t - lecturas[i - 1].t > NUEVA_CORRIDA_S * 1000) { inicio = i; break; }
+  // El encendido se ve entero si hay un hueco antes o si la primera fila es posterior al borde de lo pedido.
+  const pedido = Math.max(rangoMin, 60) * 60000;
+  const inicioVisible = inicio > 0 || lecturas[0].t > ahora - pedido + 3 * 60000 || config.demo;
+  let llegadaS = null, enObjetivoDesde = null;
+  for (let i = inicio; i < n; ++i) if (lecturas[i].hr >= config.objetivo) { llegadaS = (lecturas[i].t - lecturas[inicio].t) / 1000; break; }
+  if (ultima.hr >= config.objetivo) {
+    let i = n - 1;
+    while (i > inicio && lecturas[i - 1].hr >= config.objetivo) --i;
+    enObjetivoDesde = lecturas[i].t;
+  }
+  const hace1h = ahora - 3600000;
+  let dosisHora = 0, segNieblaHora = 0, ultimaDosis = null;
+  for (const x of lecturas) {
+    if (x.niebla > 0) {
+      ultimaDosis = x.t;
+      if (x.t >= hace1h) { ++dosisHora; segNieblaHora += x.niebla; }
+    }
+  }
+  // Hasta que llega el período entero solo están las últimas filas: todavía no se puede contar ni la hora ni el encendido.
+  const horaCompleta = config.demo || coberturaMin >= 60, periodoCompleto = config.demo || coberturaMin >= Math.max(rangoMin, 60);
+  return { ultima, edadS, inicio, inicioVisible, inicioT: lecturas[inicio].t, llegadaS, enObjetivoDesde, dosisHora, segNieblaHora, ultimaDosis, horaCompleta, periodoCompleto };
+}
+
+function duracion(seg) {
+  seg = Math.max(0, Math.round(seg));
+  if (seg < 60) return seg + " s";
+  const min = Math.round(seg / 60);
+  if (min < 120) return min + " min";
+  const h = Math.floor(min / 60), m = min % 60;
+  return m ? h + " h " + m + " min" : h + " h";
+}
+
+// ------------------------------------------------------------ pantalla
+const ICONOS = {
+  objetivo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.2 9.7"/></svg>',
+  bajo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.2v.3"/></svg>',
+  niebla: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5c3.4 4.2 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.1-5.8 5.5-10z"/></svg>',
+  nada: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5l3 2"/></svg>',
+};
+
+function pintar() {
+  const r = resumen();
+  pintarConexion(r);
+  pintarAviso();
+  pintarLectura(r);
+  pintarRegla(r);
+  pintarNiebla(r);
+  pintarGrafico();
+  pintarTabla();
+  $("pieCanal").textContent = config.demo ? "" : "Canal " + config.canal + (nombreCanal ? ", " + nombreCanal : "") + ".";
+}
+
+function pintarConexion(r) {
+  const el = $("conexion");
+  let estado, texto;
+  if (config.demo) { estado = "demo"; texto = "Datos de ejemplo"; }
+  else if (error && !r) { estado = "error"; texto = "Sin datos"; }
+  else if (!r) { estado = "espera"; texto = canalLeido ? "Conectado, sin lecturas" : "Conectando"; }
+  else if (r.edadS <= 240) { estado = "vivo"; texto = "En vivo, última lectura hace " + duracion(r.edadS); }
+  else { estado = "atrasado"; texto = "Sin lecturas nuevas hace " + duracion(r.edadS); }
+  el.dataset.estado = estado;
+  $("conexionTexto").textContent = texto;
+}
+
+function ventanaPedida() {
+  const min = Math.max(rangoMin, 60);
+  return min <= 60 ? "en la última hora" : "en las últimas " + fmt0.format(min / 60) + " h";
+}
+
+function pintarAviso() {
+  const caja = $("aviso"), boton = $("avisoBoton");
+  let tipo = "", texto = "", accion = "", rotulo = "";
+  if (config.demo) {
+    tipo = "demo";
+    if (config.canal) {
+      texto = "Estos son datos de ejemplo, no vienen de la placa.";
+      accion = "vivo"; rotulo = "Volver al canal " + config.canal;
+    } else {
+      texto = "Estos son datos de ejemplo, no vienen de la placa. Conectá tu canal de ThingSpeak para ver el tupper de verdad.";
+      accion = "ajustes"; rotulo = "Conectar el canal";
+    }
+  } else if (error) {
+    tipo = "error"; texto = error;
+    if (arreglo === "clave") { accion = "clave"; rotulo = "Cargar la clave de lectura"; }
+    else if (arreglo === "canal") { accion = "ajustes"; rotulo = "Revisar el canal"; }
+  } else if (canalLeido && !lecturas.length) {
+    tipo = "espera";
+    texto = "Conectado al canal " + config.canal + (nombreCanal ? ", " + nombreCanal : "") + ". ";
+    if (!canalConDatos) texto += "Todavía no recibió ninguna lectura: la placa sube la primera a los pocos segundos de encender.";
+    else texto += "No hay lecturas " + ventanaPedida() + "." + (rangoMin < 1440 ? " Las anteriores se ven eligiendo un período más largo." : "");
+  }
+  caja.hidden = !tipo;
+  if (!tipo) return;
+  caja.dataset.tipo = tipo;
+  $("avisoTexto").textContent = texto;
+  boton.hidden = !accion;
+  boton.textContent = rotulo;
+  boton.dataset.accion = accion;
+}
+
+function pintarLectura(r) {
+  const estado = $("estado");
+  if (!r) {
+    $("hr").textContent = "–"; $("temp").textContent = "–"; $("hora").textContent = "–";
+    estado.dataset.estado = "nada"; $("estadoIcono").innerHTML = ICONOS.nada;
+    $("estadoTexto").textContent = error ? "No hay lecturas para mostrar" : "Esperando la primera lectura";
+    return;
+  }
+  const u = r.ultima;
+  $("hr").textContent = fmt1.format(u.hr);
+  $("temp").textContent = Number.isFinite(u.temp) ? fmt1.format(u.temp) + " °C" : "–";
+  const hoy = new Date(u.t).toDateString() === new Date().toDateString();
+  $("hora").textContent = hoy ? horaLarga.format(u.t) : diaHora.format(u.t);
+  let clase, texto;
+  const nebulizoRecien = r.ultimaDosis !== null && u.t - r.ultimaDosis <= 2 * PERIODO_S * 1000;
+  if (u.hr >= config.objetivo) {
+    clase = "objetivo";
+    texto = "En objetivo desde hace " + duracion((u.t - r.enObjetivoDesde) / 1000 + PERIODO_S);
+  } else if (nebulizoRecien) {
+    clase = "niebla";
+    texto = "Nebulizando: faltan " + fmt1.format(config.objetivo - u.hr) + " puntos para el objetivo";
+  } else {
+    clase = "bajo";
+    texto = fmt1.format(config.objetivo - u.hr) + " puntos por debajo del objetivo de " + fmt0.format(config.objetivo) + " %";
+  }
+  estado.dataset.estado = clase;
+  $("estadoIcono").innerHTML = ICONOS[clase];
+  $("estadoTexto").textContent = texto;
+}
+
+// La regla: dónde está la humedad respecto de lo que hace la placa.
+function pintarRegla(r) {
+  const caja = $("regla");
+  const W = Math.max(240, Math.floor(caja.clientWidth)), H = 92, x0 = 2, x1 = W - 2, MIN = 50, MAX = 100, yBarra = 18, alto = 26;
+  const px = (v) => x0 + (acotar(v, MIN, MAX) - MIN) / (MAX - MIN) * (x1 - x0);
+  const u = config.umbral, o = config.objetivo;
+  let s = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Escala de humedad de 50 a 100 %. Debajo de ' + fmt0.format(u) + " % la placa nebuliza; el objetivo es " + fmt0.format(o) + ' % o más.">';
+  s += '<rect class="zona-niebla" x="' + x0 + '" y="' + yBarra + '" width="' + Math.max(0, px(u) - x0 - 1) + '" height="' + alto + '" rx="6"/>';
+  s += '<rect class="zona-medio" x="' + (px(u) + 1) + '" y="' + yBarra + '" width="' + Math.max(0, px(o) - px(u) - 2) + '" height="' + alto + '" rx="6"/>';
+  s += '<rect class="zona-objetivo" x="' + (px(o) + 1) + '" y="' + yBarra + '" width="' + Math.max(0, x1 - px(o) - 1) + '" height="' + alto + '" rx="6"/>';
+  const marcas = [50, 60, 70, 80, 100].filter((v) => Math.abs(v - u) > 3 && Math.abs(v - o) > 3).concat([u, o]);
+  for (const v of marcas) {
+    const ancla = v === MIN ? "start" : v === MAX ? "end" : "middle";
+    s += '<text x="' + px(v) + '" y="' + (yBarra + alto + 17) + '" text-anchor="' + ancla + '">' + fmt0.format(v) + "</text>";
+  }
+  s += '<text class="zona-nombre" x="' + x0 + '" y="' + (H - 4) + '" text-anchor="start">Nebuliza</text>';
+  s += '<text class="zona-nombre" x="' + x1 + '" y="' + (H - 4) + '" text-anchor="end">Objetivo</text>';
+  if (r) {
+    s += '<g class="aguja" style="transform: translateX(' + px(r.ultima.hr).toFixed(1) + 'px)"><line x1="0" y1="' + (yBarra - 6) + '" x2="0" y2="' + (yBarra + alto + 4) + '"/><circle cx="0" cy="' + (yBarra - 8) + '" r="6.5"/></g>';
+  }
+  caja.innerHTML = s + "</svg>";
+}
+
+function pintarNiebla(r) {
+  if (!r) {
+    for (const id of ["dosisHora", "ultimaDosis", "llegada"]) $(id).textContent = "–";
+    $("dosisHoraTexto").textContent = "dosis en la última hora";
+    $("ultimaDosisTexto").textContent = "desde la última dosis";
+    $("llegadaTexto").textContent = "para llegar al objetivo";
+    return;
+  }
+  if (r.horaCompleta) {
+    $("dosisHora").textContent = fmt0.format(r.dosisHora);
+    $("dosisHoraTexto").textContent = "dosis en la última hora, " + fmt0.format(r.segNieblaHora) + " s de niebla";
+  } else {
+    $("dosisHora").textContent = "–";
+    $("dosisHoraTexto").textContent = "cargando la última hora";
+  }
+  if (r.ultimaDosis === null) {
+    $("ultimaDosis").textContent = "–";
+    $("ultimaDosisTexto").textContent = r.periodoCompleto ? "sin dosis en este período" : "cargando el período elegido";
+  } else {
+    $("ultimaDosis").textContent = duracion((Date.now() - r.ultimaDosis) / 1000);
+    $("ultimaDosisTexto").textContent = "desde la última dosis, a las " + horaCorta.format(r.ultimaDosis);
+  }
+  const obj = fmt0.format(config.objetivo) + " %";
+  if (!r.periodoCompleto) {
+    $("llegada").textContent = "–";
+    $("llegadaTexto").textContent = "cargando el período elegido";
+  } else if (!r.inicioVisible) {
+    $("llegada").textContent = "–";
+    $("llegadaTexto").textContent = "el encendido quedó fuera del período elegido";
+  } else if (r.llegadaS === null) {
+    $("llegada").textContent = duracion((r.ultima.t - r.inicioT) / 1000);
+    $("llegadaTexto").textContent = "encendido, todavía sin llegar a " + obj;
+  } else if (r.llegadaS < PERIODO_S) {
+    $("llegada").textContent = "0 min";
+    $("llegadaTexto").textContent = "ya estaba en " + obj + " o más al encender";
+  } else {
+    $("llegada").textContent = duracion(r.llegadaS);
+    $("llegadaTexto").textContent = "tardó en llegar a " + obj + " desde que se encendió";
+  }
+}
+
+// ------------------------------------------------------------ gráfico
+function pasoEjeMin() { return rangoMin <= 30 ? 5 : rangoMin <= 120 ? 30 : rangoMin <= 720 ? 180 : 360; }
+
+function pintarGrafico() {
+  const caja = $("grafico");
+  const W = Math.max(280, Math.floor(caja.clientWidth));
+  const mIzq = 36, mDer = 50, yHr0 = 20, altoHr = W < 520 ? 190 : 230;
+  const yNieb = yHr0 + altoHr + 26, altoNieb = 16;
+  const yT0 = yNieb + altoNieb + 30, altoT = 64;
+  const yEje = yT0 + altoT, H = yEje + 26;
+  const ahora = Date.now(), tMin = ahora - rangoMin * 60000, tMax = ahora;
+  const visibles = lecturas.filter((x) => x.t >= tMin - CORTE_S * 1000);
+  const x = (t) => mIzq + (t - tMin) / (tMax - tMin) * (W - mIzq - mDer);
+  let minHr = Math.min(config.umbral - 5, ...visibles.map((v) => v.hr));
+  minHr = acotar(Math.floor(minHr / 10) * 10, 0, 80);
+  const yHr = (v) => yHr0 + (100 - v) / (100 - minHr) * altoHr;
+  const temps = visibles.map((v) => v.temp).filter(Number.isFinite);
+  let tLo = temps.length ? Math.min(...temps) : 0, tHi = temps.length ? Math.max(...temps) : 10;
+  if (tHi - tLo < 2) { const c = (tHi + tLo) / 2; tLo = c - 1; tHi = c + 1; }
+  tLo = Math.floor(tLo); tHi = Math.ceil(tHi);
+  const yT = (v) => yT0 + (tHi - v) / (tHi - tLo) * altoT;
+  const xFin = W - mDer;
+
+  let s = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" aria-hidden="true">';
+  // --- panel de HR
+  for (let v = minHr; v <= 100; v += 10) {
+    s += '<line class="grilla" x1="' + mIzq + '" x2="' + xFin + '" y1="' + yHr(v) + '" y2="' + yHr(v) + '"/>';
+    s += '<text x="' + (mIzq - 8) + '" y="' + (yHr(v) + 4) + '" text-anchor="end">' + v + (v === 100 ? " %" : "") + "</text>";
+  }
+  s += '<line class="umbral" x1="' + mIzq + '" x2="' + xFin + '" y1="' + yHr(config.umbral) + '" y2="' + yHr(config.umbral) + '"/>';
+  s += '<line class="objetivo" x1="' + mIzq + '" x2="' + xFin + '" y1="' + yHr(config.objetivo) + '" y2="' + yHr(config.objetivo) + '"/>';
+  // --- ejes de tiempo
+  const paso = pasoEjeMin() * 60000;
+  const desfase = new Date().getTimezoneOffset() * 60000;
+  for (let t = Math.ceil((tMin - desfase) / paso) * paso + desfase; t <= tMax; t += paso) {
+    if (x(t) < mIzq + 14 || x(t) > xFin - 6) continue;
+    s += '<line class="grilla" x1="' + x(t) + '" x2="' + x(t) + '" y1="' + yEje + '" y2="' + (yEje + 5) + '"/>';
+    s += '<text x="' + x(t) + '" y="' + (yEje + 19) + '" text-anchor="middle">' + horaCorta.format(t) + "</text>";
+  }
+  s += '<line class="eje" x1="' + mIzq + '" x2="' + xFin + '" y1="' + (yHr0 + altoHr) + '" y2="' + (yHr0 + altoHr) + '"/>';
+  s += '<line class="eje" x1="' + mIzq + '" x2="' + xFin + '" y1="' + yEje + '" y2="' + yEje + '"/>';
+  // --- curvas (un hueco largo corta la línea)
+  const camino = (campo, y) => {
+    let d = "", previo = null;
+    for (const p of visibles) {
+      if (!Number.isFinite(p[campo])) continue;
+      d += (previo !== null && p.t - previo <= CORTE_S * 1000 ? "L" : "M") + x(p.t).toFixed(1) + " " + y(p[campo]).toFixed(1);
+      previo = p.t;
+    }
+    return d;
+  };
+  s += '<clipPath id="recorte"><rect x="' + mIzq + '" y="0" width="' + (xFin - mIzq + 8) + '" height="' + H + '"/></clipPath><g clip-path="url(#recorte)">';
+  if (visibles.length) {
+    s += '<path class="curva-hr" d="' + camino("hr", yHr) + '"/>';
+    s += '<path class="curva-t" d="' + camino("temp", yT) + '"/>';
+    for (const p of visibles) if (p.niebla > 0 && p.t >= tMin) s += '<line class="dosis" x1="' + x(p.t).toFixed(1) + '" x2="' + x(p.t).toFixed(1) + '" y1="' + (yNieb + 1) + '" y2="' + (yNieb + altoNieb - 1) + '"/>';
+  }
+  s += "</g>";
+  s += '<text class="etiqueta-linea con-halo" x="' + (mIzq + 4) + '" y="' + (yHr(config.objetivo) - 6) + '">Objetivo ' + fmt0.format(config.objetivo) + " %</text>";
+  s += '<text class="con-halo" x="' + (mIzq + 4) + '" y="' + (yHr(config.umbral) + 16) + '">Debajo de ' + fmt0.format(config.umbral) + " % nebuliza</text>";
+  // --- títulos de los paneles chicos
+  s += '<text class="titulo-panel" x="' + mIzq + '" y="' + (yNieb - 7) + '">Niebla, una marca por dosis</text>';
+  s += '<text class="titulo-panel" x="' + mIzq + '" y="' + (yT0 - 9) + '">Temperatura</text>';
+  s += '<text x="' + (mIzq - 8) + '" y="' + (yT(tHi) + 4) + '" text-anchor="end">' + tHi + "</text>";
+  s += '<text x="' + (mIzq - 8) + '" y="' + (yT(tLo) + 4) + '" text-anchor="end">' + tLo + "</text>";
+  s += '<text x="' + (xFin + 6) + '" y="' + (yT(tHi) + 4) + '">°C</text>';
+  if (visibles.length) {
+    const u = visibles[visibles.length - 1];
+    if (u.t >= tMin) {
+      s += '<circle class="fin" cx="' + x(u.t) + '" cy="' + yHr(u.hr) + '" r="5"/>';
+      s += '<text class="valor-fin" x="' + (x(u.t) + 9) + '" y="' + (yHr(u.hr) + 4) + '">' + fmt1.format(u.hr) + "</text>";
+    }
+  } else {
+    // En la franja libre más alta, para no pisar los rótulos de objetivo y de niebla.
+    const arriba = yHr(config.objetivo) - 22 - yHr0, abajo = yHr0 + altoHr - (yHr(config.umbral) + 22);
+    const yVacio = arriba >= abajo ? yHr0 + arriba / 2 + 5 : yHr(config.umbral) + 22 + abajo / 2 + 5;
+    s += '<text class="vacio" x="' + (mIzq + (xFin - mIzq) / 2) + '" y="' + yVacio.toFixed(1) + '" text-anchor="middle">Sin lecturas en este período</text>';
+  }
+  // --- mira
+  s += '<g id="mira" visibility="hidden"><line class="mira" id="miraLinea" y1="' + yHr0 + '" y2="' + yEje + '"/><circle class="mira-punto" id="miraPunto" r="5"/></g>';
+  s += '<rect id="zonaMira" x="' + mIzq + '" y="' + yHr0 + '" width="' + (xFin - mIzq) + '" height="' + (yEje - yHr0) + '" fill="transparent"/>';
+  s += "</svg>";
+
+  const globo = $("globo");
+  caja.querySelectorAll("svg").forEach((n) => n.remove());
+  caja.insertAdjacentHTML("afterbegin", s);
+  geometria = { W, mIzq, xFin, x, yHr, visibles, tMin, tMax };
+  if (indiceMira >= visibles.length) indiceMira = -1;
+  if (indiceMira >= 0 && !globo.hidden) moverMira(indiceMira); else globo.hidden = true;
+}
+
+function indiceCercano(t) {
+  const v = geometria.visibles;
+  if (!v.length) return -1;
+  let a = 0, b = v.length - 1;
+  while (b - a > 1) { const m = (a + b) >> 1; if (v[m].t < t) a = m; else b = m; }
+  return Math.abs(v[a].t - t) <= Math.abs(v[b].t - t) ? a : b;
+}
+
+function moverMira(i) {
+  const g = geometria, p = g && g.visibles[i];
+  const mira = document.getElementById("mira"), globo = $("globo");
+  if (!p || p.t < g.tMin) { ocultarMira(); return; }
+  indiceMira = i;
+  const px = g.x(p.t);
+  mira.setAttribute("visibility", "visible");
+  document.getElementById("miraLinea").setAttribute("x1", px);
+  document.getElementById("miraLinea").setAttribute("x2", px);
+  document.getElementById("miraPunto").setAttribute("cx", px);
+  document.getElementById("miraPunto").setAttribute("cy", g.yHr(p.hr));
+  globo.textContent = "";
+  const fila = (clave, valor) => { const d = document.createElement("div"); const c = document.createElement("span"); c.className = "clave"; c.textContent = clave + " "; const b = document.createElement("b"); b.textContent = valor; d.append(c, b); globo.append(d); };
+  fila(horaLarga.format(p.t), "");
+  fila("HR", fmt1.format(p.hr) + " %");
+  if (Number.isFinite(p.temp)) fila("Temperatura", fmt1.format(p.temp) + " °C");
+  if (p.niebla > 0) fila("Niebla", fmt0.format(p.niebla) + " s");
+  globo.hidden = false;
+  const ancho = globo.offsetWidth;
+  const izq = acotar(px - ancho / 2, 0, g.W - ancho);
+  globo.style.transform = "translate(" + izq + "px, " + Math.max(0, g.yHr(p.hr) - globo.offsetHeight - 14) + "px)";
+}
+function ocultarMira() {
+  indiceMira = -1;
+  const mira = document.getElementById("mira");
+  if (mira) mira.setAttribute("visibility", "hidden");
+  $("globo").hidden = true;
+}
+
+function pintarTabla() {
+  const cuerpo = $("filas");
+  cuerpo.textContent = "";
+  const desde = Date.now() - rangoMin * 60000;
+  const filas = lecturas.filter((p) => p.t >= desde).slice(-240).reverse();
+  for (const p of filas) {
+    const tr = document.createElement("tr");
+    for (const v of [horaLarga.format(p.t), fmt1.format(p.hr) + " %", Number.isFinite(p.temp) ? fmt1.format(p.temp) + " °C" : "–", p.niebla > 0 ? fmt0.format(p.niebla) + " s" : "–"]) {
+      const td = document.createElement("td"); td.textContent = v; tr.append(td);
+    }
+    cuerpo.append(tr);
+  }
+  if (!filas.length) {
+    const tr = document.createElement("tr"), td = document.createElement("td");
+    td.colSpan = 4; td.textContent = "Sin lecturas en este período"; tr.append(td); cuerpo.append(tr);
+  }
+}
+
+// ------------------------------------------------------------ eventos
+function elegirRango(min) {
+  rangoMin = min;
+  document.querySelectorAll(".rangos button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.min) === min)));
+  ocultarMira();
+  if (!config.demo) recortar();
+  pintar();
+  traer();
+}
+document.querySelectorAll(".rangos button").forEach((b) => b.addEventListener("click", () => elegirRango(Number(b.dataset.min))));
+
+const grafico = $("grafico");
+grafico.addEventListener("pointermove", (e) => {
+  if (!geometria) return;
+  const caja = grafico.getBoundingClientRect(), px = e.clientX - caja.left;
+  if (px < geometria.mIzq - 6 || px > geometria.xFin + 6) { ocultarMira(); return; }
+  const t = geometria.tMin + (px - geometria.mIzq) / (geometria.xFin - geometria.mIzq) * (geometria.tMax - geometria.tMin);
+  const i = indiceCercano(t);
+  if (i >= 0) moverMira(i);
+});
+grafico.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") ocultarMira(); });
+grafico.addEventListener("keydown", (e) => {
+  if (!geometria || !geometria.visibles.length) return;
+  const n = geometria.visibles.length;
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    e.preventDefault();
+    const base = indiceMira < 0 ? n - 1 : indiceMira + (e.key === "ArrowLeft" ? -1 : 1);
+    moverMira(acotar(base, 0, n - 1));
+  } else if (e.key === "Escape") ocultarMira();
+});
+grafico.addEventListener("blur", ocultarMira);
+
+// --- ajustes
+const dialogo = $("ajustes");
+function abrirAjustes(campo) {
+  $("t-ajustes").textContent = config.canal ? "Canal y objetivo" : "Conectar el canal";
+  $("ayudaAjustes").textContent = FIJO.canal
+    ? "Este archivo ya trae el canal " + FIJO.canal + (FIJO.clave ? " con su clave de lectura" : "") + ". Lo que cambies acá queda guardado solo en este navegador."
+    : "Los dos datos están en ThingSpeak, en la pestaña API Keys del canal. Se guardan solo en este navegador.";
+  $("canal").value = config.canal;
+  $("clave").value = config.clave;
+  $("objetivo").value = String(config.objetivo).replace(".", ",");
+  $("umbral").value = String(config.umbral).replace(".", ",");
+  $("errorAjustes").hidden = true;
+  if (typeof dialogo.showModal === "function") dialogo.showModal(); else dialogo.setAttribute("open", "");
+  if (campo === "clave") $("clave").focus();
+}
+function cerrarAjustes() { if (typeof dialogo.close === "function") dialogo.close(); else dialogo.removeAttribute("open"); }
+function empezarDeCero() { vaciar(); nombreCanal = ""; error = null; arreglo = ""; canalLeido = false; canalConDatos = false; }
+$("abrirAjustes").addEventListener("click", () => abrirAjustes());
+$("avisoBoton").addEventListener("click", () => {
+  const accion = $("avisoBoton").dataset.accion;
+  if (accion === "vivo") { config.demo = false; empezarDeCero(); pintar(); traer(); }
+  else abrirAjustes(accion === "clave" ? "clave" : "");
+});
+$("cerrarAjustes").addEventListener("click", cerrarAjustes);
+// Los datos de ejemplo valen hasta cerrar la página: la próxima vez abre de nuevo en el canal.
+$("verDemo").addEventListener("click", () => { config.demo = true; cerrarAjustes(); empezarDeCero(); traer(); });
+$("formAjustes").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const canal = $("canal").value.trim(), clave = $("clave").value.trim();
+  const objetivo = Number($("objetivo").value.replace(",", ".")), umbral = Number($("umbral").value.replace(",", "."));
+  const aviso = $("errorAjustes");
+  let problema = "";
+  if (!/^\d{1,10}$/.test(canal)) problema = "El Channel ID es un número, por ejemplo 2712345.";
+  else if (clave && !/^[A-Za-z0-9]{8,32}$/.test(clave)) problema = "La clave de lectura tiene solo letras y números, sin espacios.";
+  else if (!(objetivo >= 50 && objetivo <= 100)) problema = "El objetivo tiene que estar entre 50 y 100 %.";
+  else if (!(umbral >= 40 && umbral <= objetivo)) problema = "El valor de niebla tiene que estar entre 40 % y el objetivo.";
+  if (problema) { aviso.textContent = problema; aviso.hidden = false; return; }
+  const mismoCanal = canal === config.canal && clave === config.clave && !config.demo;
+  config = { canal, clave, objetivo, umbral, demo: false };
+  guardarConfig();
+  cerrarAjustes();
+  if (!mismoCanal) empezarDeCero();      // cambiar solo el objetivo no borra lo que ya está en pantalla
+  pintar();
+  traer();
+});
+
+// --- ritmo
+elegirRango(rangoMin);
+setInterval(() => { if (!document.hidden) traer(); }, CADA_MS);
+setInterval(() => { if (!document.hidden) { const r = resumen(); pintarConexion(r); pintarNiebla(r); } }, 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) traer(); });
+if ("ResizeObserver" in window) {
+  let anchoPrevio = 0;
+  new ResizeObserver(() => { const w = grafico.clientWidth; if (Math.abs(w - anchoPrevio) > 2) { anchoPrevio = w; pintarGrafico(); pintarRegla(resumen()); } }).observe(grafico);
+} else {
+  window.addEventListener("resize", () => { pintarGrafico(); pintarRegla(resumen()); });
+}
+</script>
+</body>
+</html>
